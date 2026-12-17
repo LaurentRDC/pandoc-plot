@@ -13,6 +13,7 @@ import qualified Text.Pandoc.Definition as B
 import Text.Pandoc.Filter.Plot
 import Text.Pandoc.Filter.Plot.Internal
 import Text.Pandoc.JSON
+import Text.Pandoc.Builder (setMeta)
 
 main :: IO ()
 main = do
@@ -105,7 +106,7 @@ testConfigurationPathMeta :: TestTree
 testConfigurationPathMeta =
   testCase "Configuration path stored in metadata is correctly parsed" $ do
     let configPath = "tests/fixtures/.config-meta.yml"
-        meta = B.Meta $ Map.fromList [("plot-configuration", B.MetaString configPath)]
+        meta = setMeta "plot-configuration"  configPath mempty
 
     parsedConfig <- maybe (return defaultConfiguration) configuration $ configurationPathMeta (B.Pandoc meta mempty)
     expected <- configuration (unpack configPath)

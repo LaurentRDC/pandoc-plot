@@ -1,5 +1,7 @@
 packages: pandoc-plot.cabal
 
+semaphore: True
+
 test-show-details: streaming
 
 jobs: $ncpus

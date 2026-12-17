@@ -101,11 +101,10 @@ where
 import Control.Concurrent (getNumCapabilities)
 import Control.Monad (when)
 import Data.Functor ((<&>))
-import Data.Map (singleton)
 import Data.Text (Text, pack, unpack)
 import Data.Version (Version)
 import Paths_pandoc_plot (version)
-import Text.Pandoc.Definition (Block, Format, Meta (..), MetaValue (..), Pandoc (..))
+import Text.Pandoc.Definition (Block, Format, Pandoc (..))
 import Text.Pandoc.Filter.Plot.Internal
   ( Configuration (..),
     FigureSpec,
@@ -136,6 +135,7 @@ import Text.Pandoc.Filter.Plot.Internal
     unavailableToolkits,
   )
 import Text.Pandoc.Walk (walkM)
+import Text.Pandoc.Builder (setMeta)
 
 -- | Walk over an entire Pandoc document, transforming appropriate code blocks
 -- into figures. This function will operate on blocks in parallel if possible.
@@ -165,7 +165,7 @@ plotFilter conf mfmt (Pandoc meta blocks) = do
   where
     -- This variable is needed for pandoc's default LaTeX template,
     -- so that graphicx gets used.
-    newMeta = meta <> Meta (singleton "graphics" $ MetaBool True)
+    newMeta = setMeta "graphics" True meta
 
 -- | Walk over an entire Pandoc document, transforming appropriate code blocks
 -- into figures. This function will operate on blocks in parallel if possible.

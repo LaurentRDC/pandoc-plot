@@ -1,4 +1,4 @@
 matplotlib >= 3, <4
 selenium >= 4, <5
-pandas >= 1, <2
+pandas >= 2, <3
 pandocfilters >= 1.5, <2

@@ -2,6 +2,10 @@
 
 pandoc-plot uses [Semantic Versioning](http://semver.org/spec/v2.0.0.html)
 
+## Release 1.9.3
+
+* Support for `pandoc-3.15`
+
 ## Release 1.9.2
 
 * Added a `build_directory` configuration option to override the directory where temporary rendering scripts are written. This is useful for sandboxed renderers (e.g. `mmdc` installed via `snap` on Linux) that cannot access the system temporary directory (#82).
