@@ -31,13 +31,36 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    # Restoring ghcup *before* haskell-actions/setup lets it find GHC and cabal
+    # already installed, skipping the download. This is an idea from
+    # https://github.com/haskell-actions/setup/issues/139
+    - name: Restore ghcup cache
+      id: ghcup-cache
+      # Windows installs GHC using Chocolatey
+      if: runner.os != 'Windows'
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.ghcup
+          /usr/local/.ghcup
+        key: ${{ runner.os }}-${{ runner.arch }}-ghcup-${{ matrix.ghc-version }}-v1
+
     - name: Install cabal/ghc
       uses: haskell-actions/setup@v2
       id: setup-haskell
       with:
         ghc-version: ${{ matrix.ghc-version }}
         cabal-version: '3.18'
-    
+
+    - name: Save ghcup cache
+      if: runner.os != 'Windows' && steps.ghcup-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.ghcup
+          /usr/local/.ghcup
+        key: ${{ steps.ghcup-cache.outputs.cache-primary-key }}
+
     - name: Set PATH for cabal-installed executables
       run: |
         if [[ "${{ runner.os }}" == "Windows" ]]; then
@@ -45,33 +68,73 @@ jobs:
         else
           echo "$HOME/.cabal/bin" >> $GITHUB_PATH
         fi
-    
+
     - name: Set Cabal options
       # Overwriting prevent cabal from raising an error when installing
       # an executable that is already present (because of caching)
       run: |
         cabal update
-        cabal freeze
         cabal user-config update -f -a "overwrite-policy: always"
         cabal user-config update -f -a "install-method: copy"
         cabal user-config update -f -a "split-sections: True"
         cabal user-config update -f -a "executable-stripping: True"
 
-    - name: Cache cabal work
-      uses: actions/cache@v4
+    - name: Configure build
+      run: |
+        cabal configure --enable-tests
+        # Generate a plan.json, which is used as the cache key for the Cabal store
+        cabal build all --dry-run
+
+    - name: Restore Cabal store
+      id: cabal-store-cache
+      uses: actions/cache/restore@v4
       with:
-        path: |
-          dist-newstyle
-          ${{ steps.setup-haskell.outputs.cabal-store }}
-        key: ${{ runner.os }}-${{ hashFiles('cabal.project.freeze') }}-cabal-install
+        path: ${{ steps.setup-haskell.outputs.cabal-store }}
+        key: ${{ runner.os }}-ghc-${{ matrix.ghc-version }}-cabal-store-${{ hashFiles('dist-newstyle/cache/plan.json') }}
+        # If the plan changed (e.g. a dependency bump), start from the closest
+        # store and only build the difference
+        restore-keys: |
+          ${{ runner.os }}-ghc-${{ matrix.ghc-version }}-cabal-store-
+
+    - name: Build dependencies
+      # Try building it twice in case of flakey builds on Windows
+      # See https://github.com/haskell/haskell-language-server
+      #
+      # pandoc-cli is only needed by the integration tests and by the manual,
+      # but it is expensive to build, so it goes in the store cache as well.
+      run: |
+        (cabal build all --only-dependencies || cabal build all --only-dependencies -j1)
+        cabal install pandoc-cli
+
+    - name: Save Cabal store
+      if: steps.cabal-store-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.setup-haskell.outputs.cabal-store }}
+        key: ${{ steps.cabal-store-cache.outputs.cache-primary-key }}
+
+    - name: Restore build directory
+      id: build-dir-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: dist-newstyle
+        key: ${{ runner.os }}-ghc-${{ matrix.ghc-version }}-dist-newstyle-${{ hashFiles('pandoc-plot.cabal', 'cabal.project', 'src/**', 'executable/**', 'tests/**', 'data/**') }}
+        restore-keys: |
+          ${{ runner.os }}-ghc-${{ matrix.ghc-version }}-dist-newstyle-
 
     - name: Build pandoc-plot
-      shell: bash
       # Try building it twice in case of flakey builds on Windows
       # See https://github.com/haskell/haskell-language-server
       run: |
-        cabal build --enable-tests || \
-        cabal build --enable-tests -j1
+        cabal build all || \
+        cabal build all -j1
+
+    - name: Save build directory
+      if: steps.build-dir-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: dist-newstyle
+        key: ${{ steps.build-dir-cache.outputs.cache-primary-key }}
 
     - uses: actions/setup-python@v5
       with:
