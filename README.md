@@ -75,7 +75,7 @@ The resulting `output.html` looks like this:
   - `asymptote`: plots using [Asymptote](https://asymptote.sourceforge.io/);
   - `mermaid`: plots using the [MermaidJS](https://mermaid.js.org//).
 
-To know which toolkits are useable on *your machine* (and which ones are
+To know which toolkits are usable on *your machine* (and which ones are
 not available), you can check with the `toolkits` command:
 
 ``` bash
